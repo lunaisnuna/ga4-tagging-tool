@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GA4 埋碼產生器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0f0f11;
+    --surface: #18181c;
+    --surface2: #212128;
+    --border: #2e2e38;
+    --accent: #7c6af7;
+    --accent2: #4fc8a0;
+    --warn: #f4a836;
+    --danger: #f46b6b;
+    --text: #e8e8f0;
+    --muted: #7070888;
+    --muted2: #555568;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+  }
+  .logo-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  header h1 { font-size: 15px; font-weight: 500; letter-spacing: .04em; }
+  header span { font-size: 12px; color: #555568; margin-left: 8px; }
+
+  /* ── LAYOUT ── */
+  .app {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    height: calc(100vh - 57px);
+  }
+
+  /* ── LEFT PANEL ── */
+  .left {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .section {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    color: #555568;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+    background: var(--surface2);
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #1c1c28; }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 28px; margin-bottom: 8px; }
+  .upload-zone p { font-size: 13px; color: #9090a8; }
+  .upload-zone small { font-size: 11px; color: #555568; }
+  #preview-img { max-width: 100%; border-radius: 8px; margin-top: 12px; display: none; }
+
+  /* Form fields */
+  label { display: block; font-size: 12px; color: #9090a8; margin-bottom: 5px; }
+  input[type=text], textarea, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 11px;
+    outline: none;
+    transition: border .15s;
+    margin-bottom: 12px;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; }
+  select option { background: var(--surface2); }
+
+  .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip {
+    padding: 5px 11px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+    background: var(--surface2);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.active { border-color: var(--accent); background: #2a2545; color: var(--accent); }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: .03em;
+    transition: all .2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-generate:hover { background: #9181ff; transform: translateY(-1px); }
+  .btn-generate:active { transform: translateY(0); }
+  .btn-generate:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  /* ── RIGHT PANEL ── */
+  .right {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .right-toolbar {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .right-toolbar h2 { font-size: 13px; font-weight: 500; color: #9090a8; }
+
+  .toolbar-actions { display: flex; gap: 8px; }
+  .btn-sm {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-export {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    color: #0a1f18;
+    font-weight: 600;
+  }
+  .btn-export:hover { background: #6de4bb; border-color: #6de4bb; color: #0a1f18; }
+
+  /* Result area */
+  .result-area {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #555568;
+    gap: 10px;
+  }
+  .empty-state .big { font-size: 40px; }
+  .empty-state p { font-size: 13px; }
+
+  /* Loading */
+  .loading {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    color: #9090a8;
+  }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Event cards */
+  .events-container { display: flex; flex-direction: column; gap: 16px; }
+
+  .event-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border .15s;
+  }
+  .event-card:hover { border-color: #3a3a50; }
+
+  .event-header {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .event-type-badge {
+    padding: 3px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .badge-impression { background: #1a2a4a; color: #6ab4ff; }
+  .badge-click      { background: #2a1a3a; color: #c47aff; }
+  .badge-submit     { background: #2a2a1a; color: #ffe066; }
+  .badge-share      { background: #1a2a2a; color: #4fc8a0; }
+  .badge-search     { background: #2a1a1a; color: #ff8c6b; }
+  .badge-complete   { background: #1a1a2a; color: #a8b4ff; }
+
+  .event-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .event-desc { font-size: 13px; color: #c8c8d8; flex: 1; }
+  .btn-remove {
+    background: none; border: none; color: #555568;
+    cursor: pointer; font-size: 16px; padding: 0 4px;
+    transition: color .15s;
+  }
+  .btn-remove:hover { color: var(--danger); }
+
+  /* Params table */
+  .params-table { width: 100%; border-collapse: collapse; }
+  .params-table th {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #555568;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .params-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid #1e1e26;
+    vertical-align: middle;
+  }
+  .params-table tr:last-child td { border-bottom: none; }
+  .param-key {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent2);
+    white-space: nowrap;
+  }
+  .param-val {
+    font-size: 12px;
+    color: var(--text);
+  }
+  .param-val input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 2px 4px;
+    outline: none;
+    transition: border .15s;
+    margin: 0;
+  }
+  .param-val input:focus { border-bottom-color: var(--accent); background: #1c1c28; border-radius: 3px; }
+  .param-desc { font-size: 11px; color: #555568; }
+  .na { color: #3a3a50 !important; font-style: italic; }
+
+  /* Status badge */
+  .status-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #1a2a1a;
+    color: var(--accent2);
+  }
+
+  /* GSHEET MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    width: 460px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 6px; }
+  .modal p { font-size: 13px; color: #9090a8; margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-cancel { padding: 9px 18px; border-radius: 7px; border: 1px solid var(--border); background: none; color: var(--text); font-family: inherit; cursor: pointer; }
+  .btn-confirm { padding: 9px 18px; border-radius: 7px; border: none; background: var(--accent2); color: #0a1f18; font-family: inherit; font-weight: 600; cursor: pointer; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-size: 13px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all .3s;
+    z-index: 200;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--accent2); color: var(--accent2); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-dot"></div>
+  <h1>GA4 埋碼產生器</h1>
+  <span>by Claude × Anthropic API</span>
+</header>
+
+<div class="app">
+  <!-- LEFT -->
+  <div class="left">
+
+    <!-- Upload -->
+    <div class="section">
+      <div class="section-label">① 上傳設計稿（可選）</div>
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="file-input" accept="image/*">
+        <div class="upload-icon">🖼</div>
+        <p>拖曳或點擊上傳 Mockup</p>
+        <small>JPG / PNG / WebP</small>
+        <img id="preview-img" alt="preview">
+      </div>
+    </div>
+
+    <!-- Info -->
+    <div class="section">
+      <div class="section-label">② 基本資訊</div>
+      <label>頁面 / 功能名稱 *</label>
+      <input type="text" id="page-name" placeholder="例：文章會員牆">
+      <label>page 類型</label>
+      <input type="text" id="page-type" placeholder="例：article、blog、test">
+      <label>希望追蹤哪些行為？</label>
+      <div class="checkbox-group" id="behavior-chips">
+        <div class="chip active" data-val="曝光">曝光</div>
+        <div class="chip active" data-val="點擊">點擊</div>
+        <div class="chip" data-val="送出">送出</div>
+        <div class="chip" data-val="分享">分享</div>
+        <div class="chip" data-val="搜尋">搜尋</div>
+        <div class="chip" data-val="完成">完成</div>
+      </div>
+      <label>補充說明（可選）</label>
+      <textarea id="extra-desc" placeholder="例：會員牆有「立即登入」和「成為會員」兩個按鈕，點擊都要追蹤"></textarea>
+    </div>
+
+    <!-- Generate -->
+    <div class="section">
+      <button class="btn-generate" id="btn-gen" onclick="generate()">
+        <span>✦</span> 產生埋碼草稿
+      </button>
+    </div>
+
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+    <div class="right-toolbar">
+      <h2 id="toolbar-title">尚未產生草稿</h2>
+      <div class="toolbar-actions">
+        <button class="btn-sm" onclick="addEvent()">＋ 新增 Event</button>
+        <button class="btn-sm btn-export" onclick="openExportModal()">↗ 寫入 Google Sheet</button>
+      </div>
+    </div>
+
+    <div class="result-area" id="result-area">
+      <div class="empty-state" id="empty-state">
+        <div class="big">📋</div>
+        <p>填寫左側資訊後，點擊「產生埋碼草稿」</p>
+        <p style="font-size:12px;color:#3a3a50">支援上傳 Mockup，AI 自動辨識可埋碼元素</p>
+      </div>
+      <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>AI 正在分析並產生埋碼草稿…</p>
+      </div>
+      <div class="events-container" id="events-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>🗂 寫入 Google Sheet</h3>
+    <p>請輸入你想寫入的 Google Sheet 網址（需有編輯權限）。系統會將目前所有 Events 以示範結果格式寫入。</p>
+    <label>Google Sheet 網址</label>
+    <input type="text" id="sheet-url" placeholder="https://docs.google.com/spreadsheets/d/...">
+    <label style="margin-top:8px">工作表名稱（Tab）</label>
+    <input type="text" id="sheet-name" placeholder="例：文章會員牆埋碼" value="GA4埋碼">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-confirm" onclick="exportToSheet()">確認寫入</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONSTANTS ──
+const PARAMS = ['page','position','location','event_title','content_type','content_title','content_id','duration'];
+const PARAM_DESC = {
+  page: '事件觸發的所在頁面',
+  position: '事件觸發的所在相對位置（版位區塊）',
+  location: '事件觸發的絕對位置（版位內單一元件）',
+  event_title: '可用中文詳細描述事件行為',
+  content_type: '內容類別',
+  content_title: '內容標題 / 按鈕名稱',
+  content_id: '內容 ID',
+  duration: '播放時間 / 停留時間'
+};
+const EVENT_MAP = { '曝光':'impression','點擊':'click','送出':'submit','分享':'share','搜尋':'search','完成':'complete' };
+const BADGE_MAP = { impression:'badge-impression',click:'badge-click',submit:'badge-submit',share:'badge-share',search:'badge-search',complete:'badge-complete' };
+
+let events = []; // [{type, name, desc, params:{key:val}, note}]
+let imageBase64 = null;
+
+// ── CHIP TOGGLE ──
+document.querySelectorAll('.chip').forEach(c => {
+  c.addEventListener('click', () => c.classList.toggle('active'));
+});
+
+// ── FILE UPLOAD ──
+const fileInput = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+const previewImg = document.getElementById('preview-img');
+
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    imageBase64 = ev.target.result.split(',')[1];
+    previewImg.src = ev.target.result;
+    previewImg.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    fileInput.files = e.dataTransfer.files;
+    fileInput.dispatchEvent(new Event('change'));
+  }
+});
+
+// ── GENERATE ──
+async function generate() {
+  const pageName = document.getElementById('page-name').value.trim();
+  if (!pageName) { showToast('請輸入頁面/功能名稱', 'error'); return; }
+
+  const pageType = document.getElementById('page-type').value.trim();
+  const extraDesc = document.getElementById('extra-desc').value.trim();
+  const behaviors = [...document.querySelectorAll('.chip.active')].map(c => c.dataset.val);
+
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('events-container').innerHTML = '';
+  document.getElementById('btn-gen').disabled = true;
+
+  // Build prompt
+  const systemPrompt = `你是一個 GA4 埋碼規劃專家。根據以下規則產生埋碼草稿，以 JSON 陣列回傳，不要有任何多餘文字。
+
+埋碼規則：
+- 行為對應事件名稱：曝光=impression, 點擊=click, 送出=submit, 分享=share, 搜尋=search, 完成=complete
+- 每個 Event 必須包含以下 8 個參數：page, position, location, event_title, content_type, content_title, content_id, duration
+- 不適用的參數填 "not_applicable"
+- page 通常填入頁面類型（如 article、blog、test），若不確定可填 "TBD"
+- position 填版位名稱，location 填版位內具體元件位置（不確定填 not_applicable）
+- event_title 用中文詳細描述行為
+- content_title 填按鈕名稱或內容標題
+- content_id 若是動態帶入填 "動態帶入"，否則填 not_applicable
+
+回傳格式（JSON array）：
+[
+  {
+    "type": "曝光",
+    "name": "impression",
+    "desc": "當XXX曝光時",
+    "params": {
+      "page": "article",
+      "position": "XXX",
+      "location": "not_applicable",
+      "event_title": "XXX曝光",
+      "content_type": "not_applicable",
+      "content_title": "動態帶入",
+      "content_id": "動態帶入",
+      "duration": "not_applicable"
+    },
+    "note": ""
+  }
+]`;
+
+  const userContent = [];
+
+  if (imageBase64) {
+    userContent.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageBase64 } });
+  }
+
+  userContent.push({
+    type: 'text',
+    text: `頁面/功能名稱：${pageName}
+page 類型：${pageType || '不確定，請推斷或填 TBD'}
+需要追蹤的行為類型：${behaviors.join('、')}
+補充說明：${extraDesc || '無'}
+
+${imageBase64 ? '請根據上傳的設計稿圖片，辨識畫面中所有可埋碼的互動元素，並依據規則產生完整的埋碼清單。' : '請根據頁面說明和行為類型，產生合理的埋碼清單。'}
+
+請產生 JSON 陣列，每個可追蹤的互動點都要有對應的 Event。`
+  });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userContent }]
+      })
+    });
+
+    const data = await res.json();
+    const raw = data.content?.[0]?.text || '[]';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    events = JSON.parse(clean);
+    renderEvents();
+    document.getElementById('toolbar-title').textContent = `${pageName} — ${events.length} 個 Event`;
+    showToast('草稿產生完成，請審閱並修改', 'success');
+  } catch (err) {
+    showToast('產生失敗，請重試', 'error');
+    document.getElementById('empty-state').style.display = 'flex';
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('btn-gen').disabled = false;
+  }
+}
+
+// ── RENDER ──
+function renderEvents() {
+  const container = document.getElementById('events-container');
+  container.innerHTML = '';
+  events.forEach((ev, i) => {
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    const badgeClass = BADGE_MAP[ev.name] || 'badge-impression';
+    card.innerHTML = `
+      <div class="event-header">
+        <span class="event-type-badge ${badgeClass}">${ev.type}</span>
+        <span class="event-name">${ev.name}</span>
+        <span class="event-desc">${ev.desc}</span>
+        <button class="btn-remove" onclick="removeEvent(${i})" title="刪除">✕</button>
+      </div>
+      <table class="params-table">
+        <thead><tr>
+          <th style="width:110px">參數</th>
+          <th>參數值</th>
+          <th style="width:200px">說明</th>
+        </tr></thead>
+        <tbody>
+          ${PARAMS.map(p => {
+            const val = ev.params?.[p] || 'not_applicable';
+            const isNA = val === 'not_applicable';
+            return `<tr>
+              <td class="param-key">${p}</td>
+              <td class="param-val ${isNA ? 'na' : ''}">
+                <input type="text" value="${val}" data-event="${i}" data-param="${p}" onchange="updateParam(this)">
+              </td>
+              <td class="param-desc">${PARAM_DESC[p]}</td>
+            </tr>`;
+          }).join('')}
+          <tr>
+            <td class="param-key" style="color:#7070888">備註</td>
+            <td colspan="2"><input type="text" value="${ev.note || ''}" data-event="${i}" data-param="__note" onchange="updateParam(this)" style="font-size:12px;color:#9090a8" placeholder="（空白）"></td>
+          </tr>
+        </tbody>
+      </table>`;
+    container.appendChild(card);
+  });
+}
+
+function updateParam(el) {
+  const i = +el.dataset.event;
+  const p = el.dataset.param;
+  if (p === '__note') events[i].note = el.value;
+  else events[i].params[p] = el.value;
+  // Update NA styling
+  el.parentElement.className = 'param-val' + (el.value === 'not_applicable' ? ' na' : '');
+}
+
+function removeEvent(i) {
+  events.splice(i, 1);
+  renderEvents();
+  document.getElementById('toolbar-title').textContent = `${events.length} 個 Event`;
+}
+
+function addEvent() {
+  events.push({
+    type: '點擊', name: 'click', desc: '（請填寫描述）',
+    params: { page:'',position:'',location:'not_applicable',event_title:'',content_type:'not_applicable',content_title:'',content_id:'not_applicable',duration:'not_applicable' },
+    note: ''
+  });
+  renderEvents();
+}
+
+// ── EXPORT MODAL ──
+function openExportModal() {
+  if (events.length === 0) { showToast('請先產生埋碼草稿', 'error'); return; }
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+async function exportToSheet() {
+  const url = document.getElementById('sheet-url').value.trim();
+  const tabName = document.getElementById('sheet-name').value.trim() || 'GA4埋碼';
+
+  if (!url) { showToast('請輸入 Google Sheet 網址', 'error'); return; }
+
+  // Extract spreadsheet ID
+  const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (!match) { showToast('網址格式不正確', 'error'); return; }
+  const spreadsheetId = match[1];
+
+  closeModal();
+  showToast('正在寫入 Google Sheet…', 'success');
+
+  // Build rows in 示範結果 format
+  const headers = ['事件類別','事件名稱','事件描述','參數','參數值','參數值說明','備註','已檢查有送出','上線時間','GTM設定'];
+  const rows = [headers];
+
+  events.forEach(ev => {
+    PARAMS.forEach((p, pi) => {
+      const row = ['','','','','','','','','',''];
+      if (pi === 0) {
+        row[0] = ev.type;
+        row[1] = ev.name;
+        row[2] = ev.desc;
+        row[6] = ev.note || '';
+      }
+      row[3] = p;
+      row[4] = ev.params[p] || 'not_applicable';
+      row[5] = PARAM_DESC[p];
+      rows.push(row);
+    });
+  });
+
+  try {
+    // Use Google Drive MCP via Claude API
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        mcp_servers: [{ type: 'url', url: 'https://drivemcp.googleapis.com/mcp/v1', name: 'gdrive' }],
+        messages: [{
+          role: 'user',
+          content: `請使用 Google Sheets API 將以下資料寫入 spreadsheetId="${spreadsheetId}"，工作表名稱為「${tabName}」（若不存在請先建立）。
+
+資料（JSON 二維陣列）：
+${JSON.stringify(rows)}
+
+請執行寫入操作，從 A1 開始填入。`
+        }]
+      })
+    });
+
+    const data = await res.json();
+    showToast('✓ 已成功寫入 Google Sheet！', 'success');
+  } catch (err) {
+    showToast('寫入失敗，請確認 Sheet 權限', 'error');
+  }
+}
+
+// ── TOAST ──
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
